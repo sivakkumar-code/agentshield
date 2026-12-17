@@ -6,6 +6,11 @@ from pathlib import Path
 import pytest
 
 
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"  # async tests (marked `anyio`) run on asyncio only; trio isn't installed
+
+
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)  # Settings reads ".env" from the current folder: an empty temp folder here

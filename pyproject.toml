@@ -11,8 +11,12 @@ requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Sivakkumar" }]
 dependencies = [
+    "anyio>=4.5,<5",                # runs the async MCP client from the CLI
+    "httpx2>=2,<3",                 # the HTTP client under the MCP SDK; we catch its errors
+    "mcp>=2.3,<3",                  # official MCP SDK (v2: MCPServer, Client)
     "pydantic>=2.10,<3",
     "pydantic-settings>=2.6,<3",
+    "uvicorn>=0.30,<1",             # serves MCP over Streamable HTTP
 ]
 
 [project.optional-dependencies]

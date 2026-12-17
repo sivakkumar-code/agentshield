@@ -29,6 +29,8 @@ The same request always gets the same answer, and every answer has a reason.
 
 - The `agentshield` package and command line, with typed settings.
 - Quality gates on every push: lint, formatting, strict types, tests with coverage, dependency vulnerability scan.
+- A sample **customers** MCP server with fake data, and a small MCP client on the command line. There is no
+  protection yet: anyone who can reach the server can delete a customer. That is the problem the next steps solve.
 
 ## Quick start
 
@@ -40,6 +42,20 @@ python3 -m venv .venv
 .venv/bin/agentshield settings     # shows the settings in effect
 .venv/bin/pytest -q
 ```
+
+### Try the sample server
+
+```bash
+# terminal 1: an MCP server over Streamable HTTP at http://127.0.0.1:8101/mcp
+.venv/bin/agentshield sample-server customers
+
+# terminal 2: see what an agent sees, and do what an agent can do
+.venv/bin/agentshield tools
+.venv/bin/agentshield call http://127.0.0.1:8101/mcp get_customer --args '{"customer_id": "cus_001"}'
+.venv/bin/agentshield call http://127.0.0.1:8101/mcp delete_customer --args '{"customer_id": "cus_001"}'   # works: nothing stops it yet
+```
+
+The data is fake and held in memory: restarting the server brings deleted customers back.
 
 ## Configuration
 
@@ -75,6 +91,7 @@ added and why. `main` is the latest finished step.
 |---|---|
 | ✅ 00 | Python project, typed settings, `agentshield` command line |
 | ✅ 01 | Quality gates: ruff, mypy (strict), coverage ≥ 90%, pre-commit, pip-audit, GitHub Actions CI |
+| ✅ 02 | Sample customers MCP server (official MCP SDK v2, Streamable HTTP); `tools` and `call` commands |
 
 ## License
 

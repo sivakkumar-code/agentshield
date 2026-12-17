@@ -1,0 +1,7 @@
+[
+  {"id": "cus_001", "name": "Asha Raman", "email": "asha.raman@example.com", "company": "Northwind Traders", "plan": "enterprise"},
+  {"id": "cus_002", "name": "Daniel Okafor", "email": "daniel.okafor@example.com", "company": "Blue Harbor Logistics", "plan": "pro"},
+  {"id": "cus_003", "name": "Mei Lin", "email": "mei.lin@example.com", "company": "Lumen Health", "plan": "pro"},
+  {"id": "cus_004", "name": "Carlos Mendes", "email": "carlos.mendes@example.com", "company": "Verde Foods", "plan": "starter"},
+  {"id": "cus_005", "name": "Priya Nair", "email": "priya.nair@example.com", "company": "Orbit Analytics", "plan": "enterprise"}
+]
