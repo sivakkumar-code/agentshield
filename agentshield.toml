@@ -1,0 +1,7 @@
+# Gateway config for the local demo: which upstream MCP servers AgentShield forwards to.
+# Agents see each tool as <name>__<tool>, e.g. customers__get_customer.
+# No secrets here: credentials will come from environment variables.
+
+[[upstreams]]
+name = "customers"                    # lowercase letters, digits and dashes
+url = "http://127.0.0.1:8101/mcp"     # start it with: agentshield sample-server customers

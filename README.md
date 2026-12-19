@@ -29,8 +29,13 @@ The same request always gets the same answer, and every answer has a reason.
 
 - The `agentshield` package and command line, with typed settings.
 - Quality gates on every push: lint, formatting, strict types, tests with coverage, dependency vulnerability scan.
-- A sample **customers** MCP server with fake data, and a small MCP client on the command line. There is no
-  protection yet: anyone who can reach the server can delete a customer. That is the problem the next steps solve.
+- A sample **customers** MCP server with fake data, and a small MCP client on the command line.
+- The **gateway**, as a pass-through: agents connect to it, see every upstream's tools as `<upstream>__<tool>`
+  (`customers__get_customer`), and every call is forwarded with a correlation ID that appears in the gateway's log,
+  the upstream request and the result.
+
+**Not protected yet.** The gateway forwards every call, `delete_customer` included. And an agent that knows the
+upstream's address can skip the gateway entirely. Both are the problems the next steps solve.
 
 ## Quick start
 
@@ -43,19 +48,29 @@ python3 -m venv .venv
 .venv/bin/pytest -q
 ```
 
-### Try the sample server
+### Try it: an agent's calls through the gateway
 
 ```bash
-# terminal 1: an MCP server over Streamable HTTP at http://127.0.0.1:8101/mcp
+# terminal 1: the customers MCP server (fake data) at http://127.0.0.1:8101/mcp
 .venv/bin/agentshield sample-server customers
 
-# terminal 2: see what an agent sees, and do what an agent can do
+# terminal 2: the gateway at http://127.0.0.1:8100/mcp, forwarding to the upstreams in agentshield.toml
+.venv/bin/agentshield gateway
+
+# terminal 3: be the agent. `tools` and `call` talk to the gateway by default
 .venv/bin/agentshield tools
-.venv/bin/agentshield call http://127.0.0.1:8101/mcp get_customer --args '{"customer_id": "cus_001"}'
-.venv/bin/agentshield call http://127.0.0.1:8101/mcp delete_customer --args '{"customer_id": "cus_001"}'   # works: nothing stops it yet
+.venv/bin/agentshield call http://127.0.0.1:8100/mcp customers__get_customer --args '{"customer_id": "cus_001"}'
+.venv/bin/agentshield call http://127.0.0.1:8100/mcp customers__delete_customer --args '{"customer_id": "cus_002"}'  # forwarded: no policy yet
+
+# the gap: straight to the upstream, the gateway never sees it
+.venv/bin/agentshield call http://127.0.0.1:8101/mcp delete_customer --args '{"customer_id": "cus_003"}'
 ```
 
-The data is fake and held in memory: restarting the server brings deleted customers back.
+Calls through the gateway print `ok (correlation_id=…)` on stderr. The same ID is in the gateway's log line for the
+call. The data is held in memory: restarting the customers server brings deleted customers back.
+
+The upstreams are listed in [agentshield.toml](agentshield.toml). `GET /health` on the gateway answers
+`{"status": "ok"}` while it is running.
 
 ## Configuration
 
@@ -92,6 +107,7 @@ added and why. `main` is the latest finished step.
 | ✅ 00 | Python project, typed settings, `agentshield` command line |
 | ✅ 01 | Quality gates: ruff, mypy (strict), coverage ≥ 90%, pre-commit, pip-audit, GitHub Actions CI |
 | ✅ 02 | Sample customers MCP server (official MCP SDK v2, Streamable HTTP); `tools` and `call` commands |
+| ✅ 03 | Pass-through gateway: `<upstream>__<tool>` names, forwarding, correlation IDs, `/health`; no security yet |
 
 ## License
 

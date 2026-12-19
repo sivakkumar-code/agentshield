@@ -1,4 +1,4 @@
-"""Run an MCP server over real HTTP on a free local port, for tests that need the network path."""
+"""Run an ASGI app (an MCP server, the gateway) over real HTTP on a free local port, for tests that need the network."""
 
 import socket
 import threading
@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import uvicorn
-from mcp.server.mcpserver import MCPServer
+from starlette.types import ASGIApp
 
 
 def free_port() -> int:
@@ -18,11 +18,10 @@ def free_port() -> int:
 
 
 @contextmanager
-def serve_http(server: MCPServer) -> Iterator[str]:
-    """Serve `server` on 127.0.0.1 in a background thread; yields its MCP endpoint URL."""
+def serve_http(app: ASGIApp) -> Iterator[str]:
+    """Serve `app` on 127.0.0.1 in a background thread; yields its base URL, e.g. http://127.0.0.1:54321."""
     port = free_port()
-    config = uvicorn.Config(server.streamable_http_app(), host="127.0.0.1", port=port, log_level="warning")
-    http = uvicorn.Server(config)
+    http = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=http.run, daemon=True)
     thread.start()
     deadline = time.monotonic() + 10
@@ -31,7 +30,7 @@ def serve_http(server: MCPServer) -> Iterator[str]:
             raise RuntimeError("test HTTP server did not start")
         time.sleep(0.02)
     try:
-        yield f"http://127.0.0.1:{port}/mcp"
+        yield f"http://127.0.0.1:{port}"
     finally:
         http.should_exit = True
         thread.join(timeout=10)

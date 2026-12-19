@@ -14,8 +14,8 @@ from tests.servers import free_port, serve_http
 
 @pytest.fixture
 def customers_url() -> Iterator[str]:
-    with serve_http(build_server()) as url:
-        yield url
+    with serve_http(build_server().streamable_http_app()) as base_url:
+        yield f"{base_url}/mcp"
 
 
 # ---------- tool_client ----------
@@ -44,13 +44,13 @@ async def test_a_failing_tool_is_an_outcome_not_an_exception(customers_url: str)
 @pytest.mark.anyio
 async def test_nothing_listening_is_server_unreachable() -> None:
     url = f"http://127.0.0.1:{free_port()}/mcp"  # free = nobody listening
-    with pytest.raises(ServerUnreachableError, match="ConnectError"):
+    with pytest.raises(ServerUnreachableError, match=r"^cannot reach an MCP server at .* \(ConnectError\)$"):
         await list_tools(url)
 
 
 @pytest.mark.anyio
-async def test_wrong_path_is_server_unreachable(customers_url: str) -> None:
-    with pytest.raises(ServerUnreachableError):
+async def test_wrong_path_shows_the_servers_error(customers_url: str) -> None:
+    with pytest.raises(ServerUnreachableError, match=r"rejected the request: Not Found$"):
         await list_tools(customers_url.replace("/mcp", "/not-mcp"))
 
 
@@ -92,7 +92,7 @@ def test_cli_call_tool_failure_exits_1(customers_url: str, capsys: pytest.Captur
 def test_cli_unreachable_server_is_one_line(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["tools", f"http://127.0.0.1:{free_port()}/mcp"]) == 1
     err = capsys.readouterr().err
-    assert err.startswith("error: MCP server at")
+    assert err.startswith("error: cannot reach an MCP server at")
     assert err.count("\n") == 1
 
 

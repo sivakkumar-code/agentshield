@@ -10,11 +10,11 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
-import httpx2
 from mcp import Client, MCPError
 from mcp.types import TextContent, Tool
 
-from agentshield.errors import AgentShieldError
+from agentshield.errors import AgentShieldError, first_leaf, is_mcp_connection_failure
+from agentshield.gateway import CORRELATION_ID_KEY
 
 
 class ServerUnreachableError(AgentShieldError):
@@ -25,6 +25,7 @@ class ServerUnreachableError(AgentShieldError):
 class ToolCallOutcome:
     is_error: bool
     output: str  # structured content as JSON when the tool returned it, otherwise the text content
+    correlation_id: str | None = None  # present when the call went through the AgentShield gateway
 
 
 async def list_tools(url: str) -> list[Tool]:
@@ -39,7 +40,12 @@ async def call_tool(url: str, name: str, arguments: dict[str, Any]) -> ToolCallO
         output = json.dumps(result.structured_content, indent=2)
     else:
         output = "\n".join(block.text for block in result.content if isinstance(block, TextContent))
-    return ToolCallOutcome(is_error=bool(result.is_error), output=output)
+    correlation_id = (result.meta or {}).get(CORRELATION_ID_KEY)
+    return ToolCallOutcome(
+        is_error=bool(result.is_error),
+        output=output,
+        correlation_id=correlation_id if isinstance(correlation_id, str) else None,
+    )
 
 
 @asynccontextmanager
@@ -52,14 +58,9 @@ async def _connect(url: str) -> AsyncIterator[Client]:
         async with Client(url) as client:
             yield client
     except Exception as error:
-        cause = _first_leaf(error)
-        if isinstance(cause, httpx2.HTTPError | MCPError):
-            raise ServerUnreachableError(f"MCP server at {url} failed: {type(cause).__name__}") from error
-        raise  # anything else is a bug: let it surface
-
-
-def _first_leaf(error: BaseException) -> BaseException:
-    """The SDK runs the transport in a task group, so a connection failure arrives inside an ExceptionGroup."""
-    while isinstance(error, BaseExceptionGroup) and error.exceptions:
-        error = error.exceptions[0]
-    return error
+        if not is_mcp_connection_failure(error):
+            raise  # anything else is a bug: let it surface
+        cause = first_leaf(error)
+        if isinstance(cause, MCPError):  # the server answered, with a protocol error: show its message
+            raise ServerUnreachableError(f"MCP server at {url} rejected the request: {cause}") from error
+        raise ServerUnreachableError(f"cannot reach an MCP server at {url} ({type(cause).__name__})") from error
